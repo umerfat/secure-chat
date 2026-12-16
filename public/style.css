@@ -1,0 +1,31 @@
+:root { --fg: #33ff66; --dim: #1f9940; --bg: #050805; --err: #ff4d4d; --me: #7dffa0; --peer: #4dd2ff; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg);
+  font: 15px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+body::after { content: ""; position: fixed; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.15) 0 1px, transparent 1px 3px); }
+.hidden { display: none !important; }
+.dim { color: var(--dim); }
+.err { color: var(--err); min-height: 1.5em; }
+.screen { max-width: 900px; height: 100%; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; }
+.banner { margin: 8px 0; text-shadow: 0 0 6px var(--fg); overflow-x: auto; }
+#login-form { display: flex; flex-direction: column; gap: 10px; max-width: 360px; margin-top: 12px; }
+label { display: flex; gap: 8px; align-items: center; }
+input { flex: 1; background: transparent; border: 0; border-bottom: 1px dashed var(--dim); color: var(--fg);
+  font: inherit; outline: none; caret-color: var(--fg); padding: 2px 0; min-width: 0; }
+input:focus { border-bottom-color: var(--fg); }
+button { align-self: flex-start; background: transparent; color: var(--fg); border: 1px solid var(--dim);
+  font: inherit; padding: 4px 10px; cursor: pointer; }
+button:hover, button:focus-visible { background: var(--fg); color: var(--bg); outline: none; }
+header { display: flex; justify-content: space-between; border-bottom: 1px solid var(--dim); padding-bottom: 6px; gap: 12px; }
+#log { flex: 1; overflow-y: auto; padding: 10px 0; white-space: pre-wrap; word-break: break-word; }
+.line { margin: 0; }
+.ts { color: var(--dim); }
+.me { color: var(--me); }
+.peer { color: var(--peer); }
+.sys { color: var(--dim); font-style: italic; }
+.fail { color: var(--err); }
+#send-form { display: flex; gap: 8px; border-top: 1px solid var(--dim); padding-top: 8px; }
+.prompt { white-space: nowrap; color: var(--me); }
+#msg { border: 0; }
+@media (max-width: 520px) { .prompt { display: none; } .screen { padding: 10px; } }

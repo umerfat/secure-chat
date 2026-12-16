@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.venv/
+users.json
+
+# Terraform: state and working files must never be committed
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log
+
+# Secrets and OS files
+.env
+.DS_Store
+*.pem
+*.key
