@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Runs as root on EVERY boot (GCE startup script). Every step is idempotent.
+# Terraform fills in the dollar-brace placeholders; bash variables below use plain $NAME on purpose.
+set -euo pipefail
+umask 022
+exec > >(tee -a /var/log/chat-startup.log) 2>&1
+echo "=== chat startup $(date -u +%FT%TZ)"
+
+PROJECT='${project_id}'
+DOMAIN='${domain}'
+SUBDOMAIN='${subdomain}'
+REPO='${app_repo}'
+REF='${app_ref}'
+USERS_SECRET='${users_secret}'
+DUCK_SECRET='${duckdns_secret}'
+APP_DIR=/opt/secure-chat
+MD=http://metadata.google.internal/computeMetadata/v1
+
+md() { curl -fsS -H 'Metadata-Flavor: Google' "$MD/$1"; }
+
+# 1) 1 GB swap: the e2-micro only has 1 GB of RAM.
+if ! grep -q '^/swapfile ' /proc/swaps; then
+  [ -f /swapfile ] || { fallocate -l 1G /swapfile; chmod 600 /swapfile; mkswap /swapfile >/dev/null; }
+  swapon /swapfile
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+
+# 2) Packages (Debian 13: Python 3.13, Caddy 2.6)
+export DEBIAN_FRONTEND=noninteractive
+if ! dpkg -s caddy git python3-venv unattended-upgrades >/dev/null 2>&1; then
+  apt-get update -qq
+  apt-get install -y -qq caddy git python3-venv unattended-upgrades
+fi
+
+# 3) App code, pinned to one exact commit; code is root-owned and read-only for the service.
+id chat >/dev/null 2>&1 || useradd --system --home-dir "$APP_DIR" --shell /usr/sbin/nologin chat
+mkdir -p "$APP_DIR"
+[ -d "$APP_DIR/app/.git" ] || git clone --quiet "$REPO" "$APP_DIR/app"
+git -C "$APP_DIR/app" fetch --quiet origin
+git -C "$APP_DIR/app" checkout --quiet --detach "$REF"
+[ -x "$APP_DIR/venv/bin/python" ] || python3 -m venv "$APP_DIR/venv"
+"$APP_DIR/venv/bin/pip" install -q --no-cache-dir -r "$APP_DIR/app/requirements.txt"
+
+# 4) Secrets from Secret Manager, using the VM's own service account.
+TOKEN="$(md instance/service-accounts/default/token | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')"
+secret() {
+  curl -fsS -H "Authorization: Bearer $TOKEN" \
+    "https://secretmanager.googleapis.com/v1/projects/$PROJECT/secrets/$1/versions/latest:access" |
+    python3 -c 'import sys,json,base64; sys.stdout.buffer.write(base64.b64decode(json.load(sys.stdin)["payload"]["data"]))'
+}
+install -d -m 0750 -o root -g chat /etc/secure-chat
+# Secret files are created owner-only first, then installed with their final mode.
+(umask 077; secret "$USERS_SECRET" > /etc/secure-chat/users.json.new)
+install -m 0640 -o root -g chat /etc/secure-chat/users.json.new /etc/secure-chat/users.json
+rm -f /etc/secure-chat/users.json.new
+
+# 5) The app: a hardened systemd service listening on localhost only.
+cat > /etc/systemd/system/secure-chat.service <<'UNIT'
+[Unit]
+Description=secure-chat
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=chat
+Group=chat
+WorkingDirectory=/opt/secure-chat/app
+Environment=HOST=127.0.0.1 PORT=3000 TRUST_PROXY=1 USERS_FILE=/etc/secure-chat/users.json PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/secure-chat/venv/bin/python server.py
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+MemoryMax=400M
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable secure-chat >/dev/null 2>&1
+systemctl restart secure-chat
+
+# 6) Point DuckDNS at this boot's public IP (the address changes every start).
+IP="$(md instance/network-interfaces/0/access-configs/0/external-ip)"
+DUCK_TOKEN="$(secret "$DUCK_SECRET")"
+# The token goes through curl's config on stdin so it never shows up in the process list.
+RESP="$(printf 'url = "https://www.duckdns.org/update?domains=%s&token=%s&ip=%s"\n' "$SUBDOMAIN" "$DUCK_TOKEN" "$IP" | curl -sS -K - 2>&1)" || RESP="request failed: $RESP"
+unset DUCK_TOKEN
+echo "duckdns update for $DOMAIN -> $IP: $RESP"
+for _ in $(seq 1 24); do
+  [ "$(getent ahostsv4 "$DOMAIN" | awk 'NR==1{print $1}')" = "$IP" ] && break
+  sleep 5
+done
+
+# 7) Caddy: HTTPS in front of the app. It fetches and renews a Let's Encrypt certificate itself.
+cat > /etc/caddy/Caddyfile <<'CADDY'
+${domain} {
+	reverse_proxy 127.0.0.1:3000
+}
+CADDY
+systemctl enable caddy >/dev/null 2>&1
+systemctl restart caddy
+
+systemctl enable --now unattended-upgrades >/dev/null 2>&1 || true
+echo "=== chat startup done"
