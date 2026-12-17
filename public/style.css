@@ -73,10 +73,13 @@ button:active { transform: scale(.98); }
 .quote::before { content: "\2665  "; font-style: normal; }
 
 /* ---- chat ---- */
-.bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 2px 0 10px; border-bottom: 1px solid var(--line); }
-.who { color: var(--me); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 2px 0 10px; border-bottom: 1px solid var(--line); }
+.who { flex: 1; min-width: 0; color: var(--me); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who .at { color: var(--dim); }
 .status { color: var(--dim); white-space: nowrap; }
 .status.online { color: var(--peer); }
+.vanish { flex: none; min-height: 40px; padding: 0 12px; font-size: .85em; letter-spacing: .06em; color: var(--rose); border-color: var(--rose); }
+.vanish:hover, .vanish:focus-visible, .vanish.armed { background: var(--rose); color: var(--bg); }
 .dot { display: inline-block; margin-right: 6px; }
 .dot::before { content: "\2661"; }
 .status.online .dot { color: var(--rose); animation: beat 1.4s ease-in-out infinite; }
@@ -117,6 +120,14 @@ button:active { transform: scale(.98); }
 @media (max-width: 560px) {
   .prompt-full { display: none; }
   .prompt-short { display: inline; }
+}
+@media (max-width: 420px) {
+  .who .at { display: none; }
+  .status { font-size: .92em; }
+}
+@media (max-width: 340px) {
+  .status { font-size: .8em; }
+  .vanish { padding: 0 8px; font-size: .8em; }
 }
 
 /* ---- tablets and desktops: a terminal window ---- */

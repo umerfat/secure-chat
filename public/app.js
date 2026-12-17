@@ -20,6 +20,12 @@ const DEDUCTIONS = [
   'i never guess. it is a shocking habit, but about you i am certain.',
   'the world is full of obvious things which nobody observes. you are not one of them.',
 ];
+const FAREWELLS = [
+  'vanished into the fog. the case is never truly closed.',
+  'gone like a gentleman. come back soon, detective.',
+  'the game pauses. i will keep the lamp lit at 221b.',
+  'farewell for now. every great detective returns to the scene.',
+];
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 // ---- mobile viewport: keep the composer above the on-screen keyboard ----
@@ -75,7 +81,11 @@ function setStatus(online) {
 function showChat() {
   loginEl.classList.add('hidden');
   chatEl.classList.remove('hidden');
-  $('who').textContent = me + '@221b';
+  $('who').textContent = me;
+  const at = document.createElement('span');
+  at.className = 'at';
+  at.textContent = '@221b';
+  $('who').append(at);
   $('prompt').textContent = me + '@221b:~$';
   line('sys', 'case file opened. the channel is sealed. type /help for the evidence locker.');
   line('love', pick(DEDUCTIONS));
@@ -84,8 +94,9 @@ function showChat() {
   if (!matchMedia('(pointer: coarse)').matches) msgEl.focus();
 }
 
-function showLogin(err) {
+function showLogin(err, note) {
   clearTimeout(reconnectTimer);
+  resetVanish();
   loginEl.classList.remove('hidden');
   chatEl.classList.add('hidden');
   logEl.textContent = '';
@@ -93,7 +104,7 @@ function showLogin(err) {
   statusEl.classList.remove('online');
   $('p').value = '';
   $('login-err').textContent = err || '';
-  $('login-quote').textContent = pick(DEDUCTIONS);
+  $('login-quote').textContent = note || pick(DEDUCTIONS);
   if (!matchMedia('(pointer: coarse)').matches) $('u').focus();
 }
 
@@ -136,7 +147,8 @@ function connect() {
     if (ws !== sock) return;
     statusEl.classList.remove('online');
     statusText.textContent = 'disconnected';
-    if (closedByUs || e.code === 4001) return showLogin(e.code === 4001 ? 'session ended.' : '');
+    if (closedByUs) return; // vanish() already handled the screen
+    if (e.code === 4001) return showLogin('session ended.');
     if (e.code === 4000) return line('fail', 'this account logged in elsewhere. connection closed.');
     // Network drop or server restart: find out whether the session is still valid before retrying.
     const r = await fetch('/api/me').catch(() => null);
@@ -155,12 +167,27 @@ function wake() {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
 window.addEventListener('online', wake);
 
-async function logout() {
+async function vanish() {
   closedByUs = true;
   if (ws) ws.close();
   await fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
-  showLogin();
+  showLogin('', pick(FAREWELLS));
 }
+
+// The vanish button needs two taps within 3s, so a stray thumb cannot end the session.
+const vanishBtn = $('vanish');
+let vanishTimer = null;
+function resetVanish() {
+  clearTimeout(vanishTimer);
+  vanishBtn.classList.remove('armed');
+  vanishBtn.textContent = 'vanish';
+}
+vanishBtn.addEventListener('click', () => {
+  if (vanishBtn.classList.contains('armed')) return vanish();
+  vanishBtn.classList.add('armed');
+  vanishBtn.textContent = 'sure?';
+  vanishTimer = setTimeout(resetVanish, 3000);
+});
 
 // ---- login ----
 $('login-form').addEventListener('submit', async (e) => {
@@ -194,9 +221,9 @@ $('send-form').addEventListener('submit', (e) => {
   if (text.startsWith('/')) {
     const cmd = text.trim().toLowerCase();
     if (cmd === '/clear') logEl.textContent = '';
-    else if (cmd === '/logout' || cmd === '/exit') logout();
+    else if (cmd === '/vanish' || cmd === '/logout' || cmd === '/exit') vanish();
     else if (cmd === '/deduce') line('love', pick(DEDUCTIONS));
-    else if (cmd === '/help') line('sys', 'evidence locker: /deduce  /clear  /logout  /help');
+    else if (cmd === '/help') line('sys', 'evidence locker: /deduce  /clear  /vanish  /help');
     else line('fail', 'unknown command: ' + text.split(' ')[0]);
     return;
   }
