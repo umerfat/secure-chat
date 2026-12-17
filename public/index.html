@@ -2,40 +2,66 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#040704">
+<meta name="color-scheme" content="dark">
 <meta name="robots" content="noindex,nofollow">
-<title>terminal</title>
+<title>221B // case file</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<main id="login" class="screen">
-  <pre class="banner">
- ____  _____ ____ _   _ ____  _____
-/ ___|| ____/ ___| | | |  _ \| ____|
-\___ \|  _|| |   | | | | |_) |  _|
- ___) | |__| |___| |_| |  _ &lt;| |___
-|____/|_____\____|\___/|_| \_\_____|
-  </pre>
-  <p class="dim">restricted system. authorised users only.</p>
-  <form id="login-form" autocomplete="off">
-    <label>login: <input id="u" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required maxlength="32"></label>
-    <label>password: <input id="p" name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
-    <button type="submit">[ authenticate ]</button>
-  </form>
-  <p id="login-err" class="err" role="alert"></p>
-</main>
+<div class="window">
+  <div class="titlebar" aria-hidden="true">
+    <span class="dots"><i></i><i></i><i></i></span>
+    <span class="title">221b-baker-street &mdash; sealed channel</span>
+  </div>
 
-<main id="chat" class="screen hidden">
-  <header>
-    <span id="who"></span>
-    <span id="status" class="dim">connecting…</span>
-  </header>
-  <div id="log" aria-live="polite"></div>
-  <form id="send-form" autocomplete="off">
-    <span id="prompt" class="prompt"></span>
-    <input id="msg" maxlength="2000" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="message">
-  </form>
-</main>
+  <main id="login" class="screen">
+    <div class="login-card">
+      <pre class="banner" aria-hidden="true"> ____  ____  _ ____  
+|___ \|___ \/ | __ ) 
+  __) | __) | |  _ \ 
+ / __/ / __/| | |_) |
+|_____|_____|_|____/ </pre>
+      <p class="tag">BAKER STREET <span class="sep">//</span> CASE FILE <span class="heart">&hearts;</span></p>
+      <p class="lead">restricted channel. two hearts cleared for entry.<br>every other visitor is, regrettably, a suspect.</p>
+
+      <form id="login-form" autocomplete="off">
+        <label class="field">
+          <span>alias</span>
+          <input id="u" name="username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required maxlength="32" placeholder="who goes there?">
+        </label>
+        <label class="field">
+          <span>passphrase</span>
+          <input id="p" name="password" type="password" autocomplete="current-password" required maxlength="256" placeholder="speak, friend, and enter">
+        </label>
+        <button type="submit" class="btn">unlock the case file &#9656;</button>
+      </form>
+
+      <p id="login-err" class="err" role="alert"></p>
+      <p id="login-quote" class="quote"></p>
+    </div>
+  </main>
+
+  <main id="chat" class="screen hidden">
+    <header class="bar">
+      <span id="who" class="who"></span>
+      <span id="status" class="status"><span class="dot" aria-hidden="true"></span><span id="status-text">connecting&hellip;</span></span>
+    </header>
+
+    <div id="log" role="log" aria-live="polite"></div>
+
+    <form id="send-form" autocomplete="off">
+      <label class="composer">
+        <span id="prompt" class="prompt prompt-full" aria-hidden="true"></span>
+        <span class="prompt prompt-short" aria-hidden="true">&rsaquo;</span>
+        <input id="msg" maxlength="2000" autocomplete="off" autocapitalize="sentences" autocorrect="on" spellcheck="true" enterkeyhint="send" aria-label="message" placeholder="whisper something clever&hellip;">
+      </label>
+      <button type="submit" class="send" aria-label="send message">&#9656;</button>
+    </form>
+    <p class="hint">/deduce &middot; /clear &middot; /logout &middot; /help</p>
+  </main>
+</div>
 <script src="/app.js"></script>
 </body>
 </html>
