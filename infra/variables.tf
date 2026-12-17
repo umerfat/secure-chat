@@ -54,7 +54,7 @@ variable "app_repo" {
 variable "app_ref" {
   description = "Exact commit the VM runs. Change it and re-apply (then reboot the VM) to deploy new code."
   type        = string
-  default     = "3dca7da89529700c31bbe8c647b0c4ef01fb25f7"
+  default     = "f5bb67c9e41a925b9704d587accf5548dbb5e6c1"
 
   validation {
     condition     = can(regex("^[0-9a-f]{40}$", var.app_ref))
